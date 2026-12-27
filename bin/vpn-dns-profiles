@@ -1,0 +1,2 @@
+# Optional private overrides in /data/adb/network-chain-module/vpn-dns-profiles
+# One row per app: package.name dns-suffix resolver-ip

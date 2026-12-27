@@ -1,0 +1,10 @@
+service ksu_network_chain /system/bin/sh /data/adb/modules/network_chain_guard/bin/init-entry.sh
+    user root
+    group root
+    disabled
+    seclabel u:r:ksu:s0
+    oom_score_adjust -1000
+    restart_period 5
+
+on property:sys.boot_completed=1
+    start ksu_network_chain

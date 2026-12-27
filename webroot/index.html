@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b111c">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Network Chain Guard</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="model.js"></script>
+  <script defer src="view.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 40 44" width="37" height="41" aria-hidden="true">
+        <path d="M20 2 37 8v13c0 9-10 17-17 21C12 38 3 30 3 21V8Z" fill="var(--tint)" stroke="var(--mint)" stroke-width="2.6"/>
+        <g fill="none" stroke="var(--mint)" stroke-linejoin="round" stroke-width="2.7">
+          <path d="M12 15v10l8 5 8-5V15l-8 5v10M12 15l8 5"/>
+          <circle cx="12" cy="14" r="2.2"/><circle cx="28" cy="14" r="2.2"/>
+        </g>
+      </svg>
+      <div><h1>Network Chain Guard</h1><div class="subbrand"><span id="version">WebUI</span></div></div>
+    </div>
+    <div class="refresh"><div id="timestamp">等待连接</div><button id="refresh" class="iconButton" aria-label="刷新状态" data-icon="refresh"></button></div>
+  </header>
+  <main>
+    <div id="error" role="alert" hidden></div>
+    <div id="waiting" class="card empty">正在读取设备状态…</div>
+    <section id="overview" hidden>
+      <div class="summary">
+        <div><div class="eyebrow" id="device"></div><h2 id="headline"></h2></div>
+        <button id="health" class="badge" data-go="rules"></button>
+      </div>
+      <div class="columns">
+        <div class="card mapCard">
+          <div class="cardTitle"><h3>实时拓扑</h3><button class="link" id="dashboard" disabled>Box WebUI <i data-icon="external"></i></button></div>
+          <div id="routes" class="segmented" role="group" aria-label="流量类型">
+            <button data-route="web" aria-pressed="true">常规网页</button>
+            <button data-route="direct" aria-pressed="false">绕过 Box</button>
+            <button data-route="plain" aria-pressed="false">免过滤</button>
+            <button data-route="vpn" aria-pressed="false">VPN</button>
+          </div>
+          <div class="map" id="map" aria-label="根据本机路由规则推算的流量路径">
+            <svg id="paths" aria-hidden="true"></svg>
+            <button class="node" id="source"></button>
+            <button class="node" id="box"></button>
+            <button class="node" id="vpn"></button>
+            <button class="node" id="ag"></button>
+            <button class="node" id="out"></button>
+            <button class="node" id="system"></button>
+            <button class="node" id="net"></button>
+          </div>
+          <div class="mapInfo"><span data-icon="info"></span><span id="routeNote"></span></div>
+          <div class="small scope" id="scope">TCP · 80 / 443</div>
+        </div>
+        <aside>
+          <div class="card">
+            <div class="cardTitle"><h3>规则检查</h3><button class="link" data-go="rules">全部规则 <i data-icon="right"></i></button></div>
+            <div id="counts"></div>
+            <div id="stats"></div>
+          </div>
+          <div class="card">
+            <div class="cardTitle"><h3>最近事件</h3><button class="link" data-go="logs">查看日志 <i data-icon="right"></i></button></div>
+            <div id="recent"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+    <section id="rules" hidden>
+      <h2>规则状态</h2><p id="ruleSub" class="desc"></p>
+      <div id="ruleFilters" class="chips" role="group" aria-label="筛选规则"></div>
+      <div id="ruleList" class="groups"></div>
+    </section>
+    <section id="logs" hidden>
+      <div class="row"><h2>运行日志</h2><button id="pause" class="link"></button></div>
+      <p class="desc">仅显示本机模块事件，最多读取最近 160 条。时间取自设备。</p>
+      <div class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="搜索事件、端口或接口" aria-label="搜索日志"></div>
+      <div id="logFilters" class="chips" role="group" aria-label="筛选日志"></div>
+      <div class="card journal"><div class="cardTitle"><h3 id="total"></h3><button class="link" id="copy">复制当前结果 <i data-icon="copy"></i></button></div><div id="records"></div></div>
+    </section>
+    <section id="settings" hidden>
+      <h2>设备策略</h2><p class="desc" id="profile"></p>
+      <div class="groups" id="options"></div>
+    </section>
+  </main>
+  <nav aria-label="主导航"><div>
+    <button data-go="overview" aria-current="page"><i data-icon="map"></i>拓扑</button>
+    <button data-go="rules"><i data-icon="checklist"></i>规则</button>
+    <button data-go="logs"><i data-icon="log"></i>日志</button>
+    <button data-go="settings"><i data-icon="settings"></i>设置</button>
+  </div></nav>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="sheet"><div class="row"><h3 id="sheetTitle"></h3><button class="iconButton" data-icon="close" aria-label="关闭" id="close"></button></div>
+    <p id="sheetText"></p><button id="confirm" hidden>确认</button></dialog>
+</body>
+</html>
