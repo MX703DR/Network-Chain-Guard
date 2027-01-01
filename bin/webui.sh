@@ -138,10 +138,16 @@ status() {
         d && $1=="enable:" && $2=="true" {print "dns_on=1"}
         d && $1=="enhanced-mode:" && $2~/^(redir-host|fake-ip)$/ {print "dns_mode=" $2}
         d && $1=="listen:" && $2~/^[0-9.:]+$/ {print "dns_addr=" $2}
+        d && $1=="fallback-lazy-query:" && $2=="true" {lazy=1}
+        d && $1=="geoip:" && $2=="true" {geo=1}
+        d && $1=="geoip-code:" && $2~/^[A-Za-z][A-Za-z]$/ {region=toupper($2)}
         /^interface-name:/ && $2~/^[a-zA-Z0-9_.-]+$/ {print "cfg_if=" $2}
         $1=="proxy:" && $2=="NCG-Provider-Direct" {n++}
         $1=="adguard-bridge-ready:" {print "override=1"}
-        END {print "direct_subs=" n+0}
+        END {
+            if (lazy && geo && region!="") print "dns_region=" region
+            print "direct_subs=" n+0
+        }
     ' "$cfg" 2>/dev/null
     line user_providers "$(grep -cE '^  - UID,[0-9]+-[0-9]+$' "$box/mihomo/adguard-app-exclusions.yaml" 2>/dev/null)"
     line apps "$(grep -cE '^ +- ' "$box/mihomo/adguard-app-exclusions.yaml" 2>/dev/null)"

@@ -76,7 +76,8 @@ const Guard = (() => {
     check('box','配置覆写',active,d.installed_box&&d.override&&!d.pending&&(!d.link||d.link===d.cfg_if),'配置中的出口为 '+(d.cfg_if||'自动选择')+'。'+(d.override?'已载入链路规则。':'未找到链路规则。'));
     check('box','核心与控制接口',active&&(d.box||r.tun||s.tun),b&&d.mode&&(!d.link||d.live_if===d.link),pid(d.box)+' · '+(d.mode||'未读取到运行模式')+' · 实际绑定 '+(d.live_if||'无')+'。');
     check('box','订阅直连',active&&+d.direct_subs>0,d.override&&(!d.link||d.cfg_if===d.link), (d.direct_subs||0)+' 个显式直连的订阅使用独立出口。这里检查配置，不主动下载。');
-    check('box','DNS 配置',active&&d.installed_box&&(d.redir_host==='1'||d.box_dns==='1'),d.dns_on&&(d.redir_host!=='1'||d.dns_mode==='redir-host'),(d.dns_mode||'沿用 Box 配置')+' · '+(d.dns_addr||'未指定监听地址'));
+    const region=/^[A-Z]{2}$/.test(d.dns_region||'')?' · 未匹配域名优先使用 '+d.dns_region+' 区域的解析结果，其他结果交给备用解析。':'';
+    check('box','DNS 配置',active&&d.installed_box&&(d.redir_host==='1'||d.box_dns==='1'||region),d.dns_on&&(d.redir_host!=='1'||d.dns_mode==='redir-host'),(d.dns_mode||'沿用 Box 配置')+' · '+(d.dns_addr||'未指定监听地址')+region);
     check('filter','透明代理监听',active&&(f.redirect||d.port||d.listener||!d.installed_ag),a,!d.installed_ag?'未找到 AdGuard。':a?'已核对 AdGuard 进程和重定向端口 '+d.port+'。':'未检测到可用的透明过滤端口。');
     check('filter','过滤桥回送',both,chained,'桥接端口 39100 → '+(d.port||'待命')+' · 当前重定向规则命中 '+f.hits+' 次。'+(d.mode&&d.mode!=='rule'?' Box 当前未使用规则模式。':''));
     check('filter','应用过滤例外',both,d.live_apps===d.apps&&d.live_exceptions===d.exceptions&&!!d.apps,'排除规则 '+(d.live_apps||'—')+' / '+(d.apps||0)+'，细项例外 '+(d.live_exceptions||'—')+' / '+(d.exceptions||0)+'。前者为运行中条数，后者为配置条数。');

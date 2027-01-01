@@ -1,7 +1,7 @@
 id=network_chain_guard
 name=Network Chain Guard
-version=2.2.0
-versionCode=8
+version=2.2.1
+versionCode=9
 updateJson=https://raw.githubusercontent.com/MX703DR/Network-Chain-Guard/main/update.json
 author=Network Chain Guard contributors
 description=统一管理 Box、AdGuard 与系统 VPN 的分流。打开 WebUI 查看实时拓扑、规则、日志和设备策略。

@@ -18,6 +18,7 @@ function main(config) {
   var directDns = strings(local.direct);
   var remoteDns = strings(local.remote);
   var bootstrap = strings(local.bootstrap);
+  var has = function(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); };
   if (bootstrap.length) {
     dns.enable = true;
     if (!strings(dns.nameserver).length) dns.nameserver = bootstrap.slice();
@@ -29,30 +30,84 @@ function main(config) {
   }
   if (typeof local.ipv6 === 'boolean') dns.ipv6 = local.ipv6;
   var localResolvers = strings(dns.nameserver);
-  var proxyGroup = (config['proxy-groups'] || []).find(function(group) {
-    return local.group && group.name === local.group;
-  });
+  var groups = Object.create(null);
+  (config['proxy-groups'] || []).forEach(function(group) { groups[group.name] = group; });
+  var proxyGroup = local.group && groups[local.group];
+  var privateZones = ['+.lan', '+.local', '+.home.arpa'];
+  if (directDns.length) {
+    // Only rewrite the original array policies. Generated remote policies and
+    // interface-specific VPN overrides must keep their own resolver paths.
+    if (local.replacePolicy === true) {
+      Object.keys(policy).forEach(function(key) {
+        if (Array.isArray(policy[key]) && privateZones.indexOf(key) < 0) {
+          policy[key] = directDns.slice();
+        }
+      });
+    }
+    dns['direct-nameserver'] = directDns.slice();
+    dns['direct-nameserver-follow-policy'] = true;
+  }
+  // VPN_DNS_POLICIES
   if (proxyGroup && localResolvers.length && remoteDns.length) {
-    var directGroups = strings(local.directGroups);
-    var seen = Object.create(null);
-    var addLocalPolicy = function(key) {
-      if (!Object.prototype.hasOwnProperty.call(policy, key)) {
-        policy[key] = localResolvers.slice();
-      }
-    };
-    ['+.lan', '+.local', '+.home.arpa'].forEach(addLocalPolicy);
-    (config.rules || []).forEach(function(rule) {
-      var parts = rule.split(',').map(function(part) { return part.trim(); });
-      var type = parts[0];
-      if (type !== 'DOMAIN' && type !== 'DOMAIN-SUFFIX') return;
-      if (!/^[a-z0-9][a-z0-9.-]*$/i.test(parts[1])) return;
-      var key = (type === 'DOMAIN-SUFFIX' ? '+.' : '') + parts[1].toLowerCase();
-      if (seen[key]) return;
-      seen[key] = true;
-      if (parts[2] === 'DIRECT' || directGroups.indexOf(parts[2]) >= 0) addLocalPolicy(key);
-    });
     var outbound = '#' + encodeURIComponent(proxyGroup.name);
-    dns.nameserver = remoteDns.map(function(url) { return url + outbound; });
+    var viaProxy = remoteDns.map(function(url) { return url + outbound; });
+    var directGroups = strings(local.directGroups);
+    var isDirect = function(exit) {
+      return exit === 'DIRECT' || directGroups.indexOf(exit) >= 0;
+    };
+    var routes = [];
+    var regions = Object.create(null);
+    var terminal = '';
+    // Android may share DNS results across UIDs even when some UIDs bypass TUN.
+    // Infer the direct region only from unconditional destination rules.
+    (config.rules || []).some(function(rule) {
+      var p = rule.split(',').map(function(part) { return part.trim(); });
+      var type = p[0].toUpperCase();
+      if (type === 'MATCH' || type === 'FINAL') {
+        terminal = p[1];
+        return true;
+      }
+      if (type === 'GEOIP' && p.length === 3 && /^[a-z]{2}$/i.test(p[1]) && isDirect(p[2])) {
+        regions[p[1].toUpperCase()] = true;
+      }
+      if ((type === 'DOMAIN' || type === 'DOMAIN-SUFFIX') && p.length === 3 &&
+          /^[a-z0-9][a-z0-9.-]*$/i.test(p[1])) {
+        routes.push([type === 'DOMAIN-SUFFIX', p[1].toLowerCase(), p[2]]);
+      }
+      return false;
+    });
+    var codes = Object.keys(regions);
+    var split = directDns.length > 0 && codes.length === 1 && terminal && !isDirect(terminal) &&
+      groups[terminal] && !strings(dns.fallback).length && !dns['fallback-filter'];
+    dns.nameserver = viaProxy;
+    if (split) {
+      // Let the native resolver check both A and AAAA against the same GeoIP
+      // database the routing engine uses. Do not race both DNS paths.
+      dns.nameserver = directDns.slice();
+      dns.fallback = viaProxy;
+      dns['fallback-filter'] = {geoip: true, 'geoip-code': codes[0]};
+      dns['fallback-lazy-query'] = true;
+    }
+    var viaDirect = directDns.length && (split || local.replacePolicy === true) ? directDns : localResolvers;
+    privateZones.forEach(function(key) {
+      if (!has(policy, key)) policy[key] = localResolvers.slice();
+    });
+    // Respect first-match routing. An earlier suffix covers later children;
+    // an earlier exact match still allows a later suffix for its subdomains.
+    var seen = Object.create(null);
+    routes.forEach(function(row) {
+      var name = row[1], key = (row[0] ? '+.' : '') + name;
+      if (seen[key] || has(policy, key)) return;
+      for (var suffix = name; suffix; ) {
+        if (seen['+.' + suffix] || has(policy, '+.' + suffix)) return;
+        var dot = suffix.indexOf('.');
+        if (dot < 0) break;
+        suffix = suffix.slice(dot + 1);
+      }
+      seen[key] = true;
+      if (isDirect(row[2])) policy[key] = viaDirect.slice();
+      else if (split && groups[row[2]]) policy[key] = viaProxy.slice();
+    });
   }
   if (redir) {
     dns['enhanced-mode'] = 'redir-host';
@@ -69,17 +124,6 @@ function main(config) {
     config.sniffer['parse-pure-ip'] = true;
     config.sniffer['override-destination'] = false;
     config.sniffer.sniff = {HTTP: {ports: [80, '8080-8880']}, TLS: {ports: [443, 8443]}, QUIC: {ports: [443, 8443]}};
-  }
-  if (directDns.length) {
-    if (local.replacePolicy === true) {
-      Object.keys(policy).forEach(function(key) {
-        if (Array.isArray(policy[key]) && key !== '+.lan' && key !== '+.local' && key !== '+.home.arpa') {
-          policy[key] = directDns.slice();
-        }
-      });
-    }
-    dns['direct-nameserver'] = directDns.slice();
-    dns['direct-nameserver-follow-policy'] = true;
   }
   // Give explicitly direct subscriptions a physical path, including DNS bootstrap.
   // Keep subscriptions assigned to a proxy or group on their chosen outbound.
@@ -158,8 +202,6 @@ function main(config) {
   config.rules = [
     'SUB-RULE,(AND,(' + webConditions.join(',') + ')),adguard-web'
   ].concat(webOriginals);
-  // VPN_DNS_POLICIES
-
   if (Object.keys(policy).length) dns['nameserver-policy'] = policy;
   if (Object.keys(dns).length) config.dns = dns;
   return config;

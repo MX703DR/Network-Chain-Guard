@@ -1,4 +1,10 @@
-# Network Chain Guard 2.2.0
+# Network Chain Guard 2.2.1
+
+- 从订阅的直连地区规则推导共享 DNS 分流策略，减少直连应用访问远端 CDN 时的超时。
+- 明确的域名规则按顺序选择解析出口，保留 VPN 分域解析和独立订阅出口。
+- WebUI 的 DNS 配置项显示自动分流地区。
+
+## Network Chain Guard 2.2.0
 
 - 所有设备使用相同的本机开关，自动启停和移动网络处理可独立选择。
 - 支持管理多个家庭 Wi-Fi，按当前 Android 用户列表逐个选择 TCP 过滤豁免。
